@@ -10,10 +10,22 @@ const retry = document.getElementById('retry');
 const soundtrack = document.getElementById('soundtrack');
 const musicButton = document.getElementById('music');
 const musicError = document.getElementById('music-error');
-soundtrack.volume = 1;
+soundtrack.volume = 0.5;
+function setMusicMuted(muted) {
+  soundtrack.muted = muted;
+  musicButton.setAttribute('aria-pressed', String(muted));
+  musicButton.title = muted ? 'Включить музыку' : 'Выключить музыку';
+}
+function playMusic() {
+  musicError.hidden = true;
+  soundtrack.play().catch(error => {
+    if (error.name === 'NotAllowedError') setMusicMuted(true);
+    else if (error.name !== 'AbortError') musicError.hidden = false;
+  });
+}
 musicButton.onclick = () => {
-  soundtrack.muted = !soundtrack.muted;
-  musicButton.setAttribute('aria-pressed', String(soundtrack.muted));
+  setMusicMuted(!soundtrack.muted);
+  if (!soundtrack.muted && (playing || finished)) playMusic();
 };
 
 const reader = document.getElementById('reader');
@@ -21,21 +33,6 @@ const expandButton = document.getElementById('expand');
 const toggleScene = document.getElementById('toggle-scene');
 toggleScene.onclick = () => play.click();
 let readerScrollY = 0;
-let orientationRequested = false;
-async function setPortraitLock(expanded) {
-  const orientation = window.screen.orientation;
-  try {
-    if (expanded && matchMedia('(pointer: coarse)').matches && orientation?.lock) {
-      orientationRequested = true;
-      await orientation.lock('portrait');
-    } else if (!expanded && orientationRequested) {
-      orientationRequested = false;
-      orientation.unlock();
-    }
-  } catch {
-    // The browser may reserve orientation control for native fullscreen.
-  }
-}
 function setExpanded(expanded) {
   reader.classList.toggle('expanded', expanded);
   document.documentElement.classList.toggle('reader-open', expanded);
@@ -44,7 +41,6 @@ function setExpanded(expanded) {
   expandButton.setAttribute('aria-label', expandButton.title);
   if (expanded && reader.classList.contains('in-progress')) toggleScene.focus({preventScroll: true});
   if (!expanded) window.scrollTo(0, readerScrollY);
-  setPortraitLock(expanded);
 }
 expandButton.onclick = async () => {
   if (document.fullscreenElement === reader) {
@@ -443,10 +439,7 @@ function playback(next) {
   cancelAnimationFrame(animation);
   lastFrame = undefined;
   if (next) {
-    musicError.hidden = true;
-    soundtrack.play().catch(error => {
-      if (error.name !== 'AbortError') musicError.hidden = false;
-    });
+    if (!soundtrack.muted) playMusic();
     animation = requestAnimationFrame(tick);
   } else if (!finished) {
     soundtrack.pause();
@@ -496,6 +489,10 @@ async function refresh() {
       assetsReady = true;
       play.disabled = slider.disabled = false;
       clearInterval(poll);
+      if (!started) {
+        started = true;
+        playback(true);
+      }
     }
     warning.hidden = debug || !info.error;
     if (!warning.hidden) warning.textContent = 'Ошибка подготовки · ' + info.error;
