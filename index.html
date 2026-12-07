@@ -100,6 +100,11 @@
     main:not(.expanded) #library { margin-bottom: .25rem }
     main:not(.expanded) #caption p { line-height: 1.45 }
   }
+  .dance-story:not(.expanded) .scene { aspect-ratio: 16 / 9 }
+  .dance-story.expanded #landscape { width: min(100%, 177.7778dvh); aspect-ratio: 16 / 9 }
+  @media (orientation: portrait) {
+    .dance-story.expanded .scene { flex-basis: 56.25vw }
+  }
 </style>
 <main id="reader">
   <details id="library">
@@ -145,7 +150,7 @@
       </div>
     </div>
     <div class="stats debug-only" aria-label="Предгенерация">
-      <span>Кадр <b id="section-number">1</b> из 10</span>
+      <span>Кадр <b id="section-number">1</b> из <span id="section-count">10</span></span>
       <span>Сохранено <b id="saved">…</b></span>
       <span title="Готовые изображения на сервере после текущего участка">Впереди <b id="ahead">…</b></span>
       <span title="Остаток текущего участка и весь готовый запас при движении камеры">Хватит на <b id="runway">…</b></span>
@@ -154,9 +159,10 @@
       <span>Проход кадра <b id="travel-time">…</b></span>
     </div>
   </div>
-  <audio id="soundtrack" loop preload="auto" src="music.mp3"></audio>
+  <audio id="soundtrack" loop preload="auto"></audio>
   <p id="music-error" role="status" hidden>Не удалось воспроизвести MP3.</p>
   <p id="error" role="alert" hidden>Ожидание пейзажа…</p>
 </main>
-<script src="route.js?v=107840f0b501"></script>
+<script src="dance.js?v=47b293e92146"></script>
+<script src="route.js?v=9e76d90658be"></script>
 </html>

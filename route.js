@@ -90,6 +90,7 @@ const indexAt = x => Math.floor(x / info.span);
 
 function openStory(id) {
   params.set('story', id);
+  params.delete('chapter');
   location.search = params.toString();
 }
 function bookLabel(title, ready, total) {
@@ -155,7 +156,14 @@ function firstNeeded(index, width) {
 function tileLeft(index, width) {
   return index === 0 ? 0 : info.view + index * width;
 }
+function isDanceStory() {
+  return info?.plan?.presentation?.cast === 'fan-dancer';
+}
 function makeWindow(index) {
+  if (isDanceStory()) {
+    if (images.has(index)) windows.set(index, []);
+    return windows.get(index);
+  }
   if (windows.has(index)) return windows.get(index);
   const first = firstNeeded(index, info.widths[0]);
   for (let n = first; n <= index; n++) if (!images.has(n)) return;
@@ -198,6 +206,11 @@ function makeWindow(index) {
 function draw() {
   if (!visible) return;
   const {index, textures} = visible;
+  if (isDanceStory()) {
+    const after = endingStartedAt === null ? 0 : (performance.now() - endingStartedAt) / 1000;
+    drawFanDance(ctx, images, storyArt, camera / info.speed, info.span / info.speed, info.total, after);
+    return;
+  }
   const offset = camera - index * info.span;
   const crisp = info.plan?.presentation?.pixelGrid === 2;
   ctx.imageSmoothingEnabled = !crisp;
@@ -319,6 +332,20 @@ function drawTraveller() {
 
 function resize() {
   if (!info) return;
+  if (isDanceStory()) {
+    const grid = info.plan.presentation.pixelGrid;
+    const columns = Math.round(1152 / grid), rows = Math.round(648 / grid);
+    // Keep an integral number of backing pixels per art cell and allow the
+    // camera to advance between cells even in a small viewport.
+    const magnification = Math.max(2, Math.min(5, Math.round(screen.clientWidth * devicePixelRatio / columns)));
+    const width = columns * magnification, height = rows * magnification;
+    if (screen.width !== width || screen.height !== height) {
+      screen.width = width;
+      screen.height = height;
+      draw();
+    }
+    return;
+  }
   // The phone holds up to three parallax windows. Two samples per world pixel
   // preserve subpixel scrolling without allocating oversized high-DPI textures.
   const maxWidth = matchMedia('(pointer: coarse)').matches ? 2 * info.view : 2560;
@@ -424,7 +451,7 @@ function tick(t) {
 }
 function playback(next) {
   playing = next;
-  endingStartedAt = finished && info.plan?.presentation?.ambience?.some(item => item.repeat || item.animateAtEnd)
+  endingStartedAt = finished && (isDanceStory() || info.plan?.presentation?.ambience?.some(item => item.repeat || item.animateAtEnd))
     ? performance.now() : null;
   draw();
   const focused = document.activeElement;
@@ -453,13 +480,19 @@ async function refresh() {
     const reply = await fetch(published ? api + '/state.json' : api, {signal: AbortSignal.timeout(8000)});
     if (!reply.ok) throw Error(reply.status === 404 ? 'Рассказ не найден. Откройте «Мои рассказы».' : 'Сервер недоступен.');
     info = await reply.json();
+    const track = info.plan?.presentation?.soundtrack ?? 'music.mp3';
+    if (soundtrack.getAttribute('src') !== track) soundtrack.src = track;
     info.received = performance.now();
+    reader.classList.toggle('dance-story', isDanceStory());
+    document.getElementById('section-count').textContent = info.total;
     const option = document.getElementById('books').selectedOptions[0];
     if (option?.value === key) option.textContent = bookLabel(info.title, info.last+1, info.total);
     document.getElementById('title').textContent = info.plan?.title ?? 'Готовится рассказ';
+    const chapter = Number(params.get('chapter'));
+    const opening = info.ready && Number.isInteger(chapter) && chapter >= 1 && chapter <= info.total ? chapter-1 : 0;
     if (info.plan && caption.hidden) {
       reserveCaptionSpace(info.plan.scenes);
-      showCaption(0);
+      showCaption(opening);
     }
     document.title = info.plan ? info.plan.title + ' · Мои рассказы' : 'Мои рассказы';
     updateUI();
@@ -467,9 +500,9 @@ async function refresh() {
     const pending = [];
     for (let n = 0; n <= last; n++) if (!images.has(n)) pending.push(n);
     const extras = [];
-    if (info.plan?.presentation?.paintedRoad) extras.push('road');
+    if (isDanceStory() || info.plan?.presentation?.paintedRoad) extras.push('road');
     if (info.plan?.presentation?.cast === 'programmer-cat') extras.push('cast');
-    if (info.plan?.presentation?.ambience?.length) extras.push('ambience');
+    if (isDanceStory() || info.plan?.presentation?.ambience?.length) extras.push('ambience');
     const extraLoads = extras.filter(name => !storyArt.has(name)).map(async name => {
       const file = await fetch(api + '/' + name + '.png', {signal: AbortSignal.timeout(20000)});
       if (!file.ok) throw Error('Не удалось загрузить иллюстрации рассказа.');
@@ -481,7 +514,7 @@ async function refresh() {
       images.set(n, await createImageBitmap(await file.blob()));
     })]);
     if (!visible && images.has(0)) {
-      resize(); makeWindow(0); showAt(0);
+      resize(); makeWindow(opening); showAt(opening * info.span);
       document.getElementById('preparing').hidden = true;
     }
     if (info.ready) {
