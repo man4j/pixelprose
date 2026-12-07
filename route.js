@@ -489,10 +489,6 @@ async function refresh() {
       assetsReady = true;
       play.disabled = slider.disabled = false;
       clearInterval(poll);
-      if (!started) {
-        started = true;
-        playback(true);
-      }
     }
     warning.hidden = debug || !info.error;
     if (!warning.hidden) warning.textContent = 'Ошибка подготовки · ' + info.error;
