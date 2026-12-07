@@ -14,7 +14,9 @@
   body { margin: 0; min-height: 100svh; padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)) }
   main { width: min(100%, 960px); margin-inline: auto }
   h1 { font-size: clamp(24px, 4vw, 40px); font-weight: normal; margin: 0 0 .4em }
-  .scene { position: relative; overflow: hidden; aspect-ratio: 320 / 200; background: #2d383d; outline: 1px solid #536059 }
+  #reader { --scene-ratio: 1.6; --board-overlap: clamp(8px, 1.3vw, 14px) }
+  #reader.dance-story { --scene-ratio: 1.7777778 }
+  .scene { position: relative; overflow: hidden; aspect-ratio: var(--scene-ratio); background: #2d383d; outline: 1px solid #536059 }
   #landscape { display: block; width: 100%; height: 100% }
   #expand { position: absolute; top: .65rem; right: .65rem; z-index: 2; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; min-width: 0; padding: 0; color: #fff3d3; background: #19201ee8; border: 1px solid #9a9987; border-radius: .3rem }
   #expand:hover { background: #323d35 }
@@ -42,68 +44,67 @@
   select { padding: .5rem; border: 1px solid #536059; border-radius: .2rem; background: #252f2c; color: inherit; font: inherit; min-width: 0 }
   .shelf { padding: .8rem 0; display: grid; gap: .75rem }
   .shelf label { display: grid; gap: .3rem; max-width: 36rem }
-  #caption { border-left: 2px solid #b79767; padding-left: .85rem; margin-bottom: 1rem; font-family: "PT Sans", Roboto, system-ui, sans-serif }
+  #caption {
+    position: relative; z-index: 1; width: min(52rem, calc(100% - 1rem));
+    margin: calc(-1 * var(--board-overlap)) auto 0; padding: .8rem clamp(1.25rem, 3.5vw, 3rem) 1rem;
+    color: #fff1d9; text-align: center; font: 1.125rem/1.55 "PT Sans", Roboto, system-ui, sans-serif;
+    border: 2px solid #6f4d36; border-radius: 3px;
+    background-color: #3e3029;
+    background-image: repeating-linear-gradient(1deg, transparent 0 7px, #aa80520a 8px, transparent 10px 19px),
+                      linear-gradient(100deg, #302620, transparent 24% 76%, #352820);
+    box-shadow: inset 0 2px #98714c, inset 0 -2px #271d19, 0 3px 5px #0e141880;
+  }
+  #caption::before, #caption::after {
+    content: ""; position: absolute; top: .7rem; width: 4px; height: 4px;
+    background: #b19a77; box-shadow: 1px 1px #201914;
+  }
+  #caption::before { left: .65rem }
+  #caption::after { right: .65rem }
   #caption:not([hidden]), #caption-sizes { display: grid }
   #caption > div, #caption-sizes > div { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere }
   #caption-sizes { visibility: hidden }
-  #caption h2 { font-size: 1.15rem; margin: 0 0 .35em }
-  #caption p { margin: 0; color: #f2e7cb; line-height: 1.65 }
+  #caption h2 { margin: 0 0 .25em; font: 600 1.08em/1.25 "PT Serif", Georgia, serif; color: #edcc9d }
+  #caption p { margin: 0; color: inherit }
   button:disabled { opacity: .6; cursor: default }
   html.reader-open { overflow: hidden; scrollbar-gutter: auto }
-  main.expanded { position: fixed; inset: 0; z-index: 5; width: 100%; height: 100%; max-width: none; max-height: none; background: #101612 }
+  main.expanded {
+    position: fixed; inset: 0; z-index: 5; width: 100%; height: 100dvh; max-width: none; max-height: none;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) max(.45rem, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+    background: #101612;
+  }
   .expanded :is(#library, #title) { display: none }
-  .expanded .scene { position: absolute; inset: 0; display: grid; place-items: center; aspect-ratio: auto; outline: 0; background: transparent }
-  .expanded #landscape { width: min(100%, 160dvh); height: auto; aspect-ratio: 8 / 5 }
+  .expanded .scene { flex: 0 1 auto; min-height: 0; width: 100%; display: grid; place-items: end center; container-type: size; outline: 0; background: transparent }
+  .expanded #landscape { width: min(100cqw, calc(100cqh * var(--scene-ratio))); height: auto; aspect-ratio: var(--scene-ratio) }
+  .expanded #caption { flex: none; max-height: 48dvh; overflow-y: auto; font-size: clamp(1.125rem, 1rem + .5vw, 1.375rem) }
   #toggle-scene, .expanded.in-progress #play { display: none }
   .expanded.in-progress #toggle-scene { display: block; position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent }
-  .expanded #caption, .expanded .player-bar { position: absolute; z-index: 1; margin: 0; padding: .55rem .85rem; background: #17201cf0; border-radius: .3rem }
-  .expanded #caption { top: .65rem; inset-inline: 0; margin-inline: auto; width: min(62ch, calc(100% - 7.5rem)); max-height: 45%; overflow: auto; border: 0; text-align: center; font-size: clamp(1.25rem, 1rem + .5vw, 1.375rem); background: #17201ccc }
-  .expanded #caption h2 { font-size: 1.2em }
-  .expanded #caption-sizes { display: none }
-  .expanded .player-bar { bottom: .65rem; right: .65rem; max-width: calc(100% - 1.3rem) }
+  .expanded #expand, .expanded .player-bar { position: fixed; top: max(.5rem, env(safe-area-inset-top)); z-index: 2 }
+  .expanded #expand { right: max(.5rem, env(safe-area-inset-right)) }
+  .expanded .player-bar { right: calc(max(.5rem, env(safe-area-inset-right)) + 3.2rem); max-width: calc(100% - 4.5rem); padding: .18rem; border-radius: .3rem; background: #17201cf0 }
   .expanded .controls { margin: 0; gap: .4rem .8rem }
-  .debug .expanded .player-bar { width: min(42rem, 63%); max-height: 45%; overflow: auto }
+  .debug .expanded .player-bar { width: min(42rem, 63%); max-height: 35dvh; overflow: auto }
   .expanded .stats { padding: .5rem 0 0 }
-  .expanded :is(#error, #music-error):not([hidden]) { position: absolute; z-index: 1; left: .65rem; bottom: 4.5rem; padding: .5rem; background: #19201e }
-  @media (max-aspect-ratio: 1/1) {
-    .debug .expanded .player-bar { left: .65rem; width: auto }
-  }
+  .expanded :is(#error, #music-error):not([hidden]) { position: absolute; z-index: 2; left: .65rem; top: 3.75rem; padding: .5rem; background: #19201e }
   @media (pointer: coarse) {
     #expand, #music, #play { min-width: 44px; min-height: 44px }
     summary { padding-block: .65rem }
-    #expand { top: max(.5rem, env(safe-area-inset-top)); right: max(.5rem, env(safe-area-inset-right)) }
-    .expanded .player-bar { bottom: max(.5rem, env(safe-area-inset-bottom)); right: max(.5rem, env(safe-area-inset-right)) }
     html:not(.debug) .seek-controls { flex-basis: auto }
   }
-  @media (max-width: 38rem) and (orientation: portrait) {
-    main.expanded { display: flex; flex-direction: column; height: 100dvh; padding: calc(max(.5rem, env(safe-area-inset-top)) + 48px) 0 max(.5rem, env(safe-area-inset-bottom)) }
-    .expanded #caption { position: static; flex: none; margin-block: auto .5rem; width: calc(100% - 1rem); max-height: 43dvh; font-size: clamp(1rem, 4.7vw, 1.25rem) }
-    .expanded #caption-sizes { display: grid }
-    .expanded .scene { position: relative; inset: auto; flex: 0 1 62.5vw; min-height: 0 }
-    .expanded #landscape { width: 100%; height: 100%; min-height: 0; object-fit: contain }
-    .expanded #expand { position: fixed }
-    .expanded .player-bar { position: static; flex: none; align-self: end; margin-top: auto; margin-right: max(.5rem, env(safe-area-inset-right)) }
+  @media (max-width: 38rem) {
+    #caption { padding: .65rem 1rem .75rem; font-size: 1rem }
+  }
+  @media (orientation: landscape) and (max-height: 32rem) {
+    #caption, .expanded #caption { font-size: 1rem; line-height: 1.4; padding-block: .45rem .55rem }
+    #caption h2 { margin-bottom: .15em }
   }
   @media (pointer: coarse) and (orientation: landscape) and (max-height: 32rem) {
     body { padding-block: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-bottom)) }
-    html:not(.debug) main:not(.expanded) { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); column-gap: 1rem; align-content: center; min-height: calc(100svh - 1rem) }
-    html:not(.debug) main:not(.expanded) > :not(.scene) { grid-column: 1 }
-    html:not(.debug) main:not(.expanded) .scene { grid-area: 1 / 2 / span 4; align-self: center }
-    main:not(.expanded) #caption { margin-bottom: .35rem }
+    html:not(.debug) main:not(.expanded) { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr); gap: 0 1rem; align-content: center; min-height: calc(100svh - 1rem) }
+    html:not(.debug) main:not(.expanded) > * { grid-column: 1 }
+    html:not(.debug) main:not(.expanded) .scene { grid-area: 1 / 2 / span 3; align-self: end }
+    html:not(.debug) main:not(.expanded) #caption { grid-area: 4 / 2 }
     main:not(.expanded) .controls { margin: .25rem 0 }
-    .expanded #caption { inset-inline: max(3.75rem, calc(env(safe-area-inset-right) + 3.25rem), calc(env(safe-area-inset-left) + 3.25rem)); top: max(.35rem, env(safe-area-inset-top)); width: auto; max-width: 74ch; max-height: 52dvh; padding: .35rem .65rem; font-size: clamp(1rem, 2.2vw, 1.2rem) }
-    .expanded #caption p { line-height: 1.42 }
-    .expanded #caption h2 { font-size: 1.12em; margin-bottom: .2em }
-  }
-  @media (pointer: coarse) and (orientation: landscape) and (max-width: 42rem) and (max-height: 24rem) {
-    html:not(.debug) main:not(.expanded) { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); column-gap: .75rem }
-    main:not(.expanded) #library { margin-bottom: .25rem }
-    main:not(.expanded) #caption p { line-height: 1.45 }
-  }
-  .dance-story:not(.expanded) .scene { aspect-ratio: 16 / 9 }
-  .dance-story.expanded #landscape { width: min(100%, 177.7778dvh); aspect-ratio: 16 / 9 }
-  @media (orientation: portrait) {
-    .dance-story.expanded .scene { flex-basis: 56.25vw }
   }
 </style>
 <main id="reader">
@@ -115,13 +116,6 @@
     </div>
   </details>
   <h1 id="title">Загрузка рассказа…</h1>
-  <div id="caption" hidden>
-    <div aria-live="polite" aria-atomic="true">
-      <h2 id="chapter"></h2>
-      <p id="narration"></p>
-    </div>
-    <div id="caption-sizes" aria-hidden="true" inert></div>
-  </div>
   <div class="scene">
     <canvas id="landscape" role="img" aria-label="Иллюстрация к текущей главе рассказа"></canvas>
     <button id="toggle-scene" type="button" aria-label="Приостановить рассказ"></button>
@@ -132,6 +126,13 @@
       </svg>
     </button>
     <span id="preparing">Готовится первая иллюстрация…</span>
+  </div>
+  <div id="caption" hidden>
+    <div aria-live="polite" aria-atomic="true">
+      <h2 id="chapter"></h2>
+      <p id="narration"></p>
+    </div>
+    <div id="caption-sizes" aria-hidden="true" inert></div>
   </div>
   <div class="player-bar">
     <div class="controls">
@@ -163,6 +164,6 @@
   <p id="music-error" role="status" hidden>Не удалось воспроизвести MP3.</p>
   <p id="error" role="alert" hidden>Ожидание пейзажа…</p>
 </main>
-<script src="dance.js?v=47b293e92146"></script>
+<script src="dance.js?v=90108cee84bd"></script>
 <script src="route.js?v=9e76d90658be"></script>
 </html>

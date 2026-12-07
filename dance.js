@@ -482,37 +482,74 @@ const drawFanDance = (() => {
     }
   }
 
-  // Two populations with different sizes, drifts, tumble periods and parallax.
+  // Each pose is painted in artwork cells. Turning changes the silhouette;
+  // the camera can still translate it a single display pixel at a time.
+  const leafPoses=[
+    ['....122','..1223.','.1232..','112....'],
+    ['...122','..132.','.122..','.1....'],
+    ['...2','..2.','.1..'],
+    ['..21..','..231.','...221','....11']
+  ];
+  const petalPoses=[
+    ['.23.3.','233332','.23332','..232.','...1..'],
+    ['.3.2','.332','.232','..21'],
+    ['..3','..2','.2.','.1.'],
+    ['23.2.','23332','.2332','..211']
+  ];
+  function pixelPoses(poses,palette) {
+    return poses.map(rows=>{
+      const sprite=document.createElement('canvas');
+      sprite.width=Math.max(...rows.map(row=>row.length));sprite.height=rows.length;
+      const brush=sprite.getContext('2d');
+      rows.forEach((row,y)=>{for(let x=0;x<row.length;x++) {
+        if(row[x]==='.')continue;
+        brush.fillStyle=palette[Number(row[x])-1];brush.fillRect(x,y,1,1);
+      }});
+      return sprite;
+    });
+  }
+  function foliageSprites() {
+    const farLeaf=[['.2','21'],['22'],['1'],['12','.2']];
+    const farPetal=[['3.3','.22'],['32','.2'],['2'],['.2','32']];
+    return {
+      farLeaves:pixelPoses(farLeaf,['#83956c','#adb582','#b8ba89']),
+      nearLeaves:pixelPoses(leafPoses,['#66734b','#a1aa61','#d8c878']),
+      farPetals:pixelPoses(farPetal,['#c092a2','#dfb5c3','#f0cdd3']),
+      nearPetals:pixelPoses(petalPoses,['#b86a88','#ed9fb5','#ffdae0']),
+      wetLeaves:pixelPoses(leafPoses,['#535b51','#68745d','#898b72'])
+    };
+  }
+  const tumble=[0,1,2,3,0,3,2,1];
+  function paintTumbling(c,frames,x,y,phase) {
+    const sprite=frames[tumble[Math.floor(phase)%tumble.length]];
+    paint(c,sprite,x-Math.floor(sprite.width/2)/grid,y-Math.floor(sprite.height/2)/grid);
+  }
+
   let seed=91023;
   const random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
-  const particles=Array.from({length:46},()=>({
-    x:random()*700,y:random()*395,p:random()*Math.PI*2,z:random(),
-    rose:random()>.31
-  }));
-  function leaves(c,time,cam,near,visibility) {
+  function driftingParticle() {
+    return {x:random()*700,y:random()*395,p:random()*tau,z:random(),flutter:random()};
+  }
+  const leafParticles=Array.from({length:46},driftingParticle);
+  function driftingFoliage(c,sprites,time,cam,near,visibility,bloom) {
     if(visibility<=0)return;
-    const start=near?31:0, end=near?46:31;
-    for(let i=start;i<end;i++) {
-      const p=particles[i], flow=near?1.42:.63;
-      const wind=time*(9+6*p.z)*flow+Math.sin(time*.67+p.p)*10*flow;
-      const x=((p.x+wind-cam*(near?1.14:.23))%700+700)%700-55;
-      const y=(p.y+time*(3+3*p.z)*flow+Math.sin(time*1.1+p.p)*7*flow+395)%395-34;
-      if(x< -12 || x>view+12 || y< -8 || y>height+8) continue;
-      const size=near?3.5+3.1*p.z:.60+.52*p.z;
-      const flip=.22+.78*Math.abs(Math.cos(time*(1.9+p.z)+p.p));
-      c.save(); c.translate(x,y);
-      c.rotate(.45+Math.sin(time*(.82+.24*p.z)+p.p)*1.45);
-      c.scale(size,size*flip);
-      c.globalAlpha=visibility;
-      c.fillStyle=p.rose?(near?'#efb1b1':'#edc3b9'):(near?'#b98152':'#aaa27e');
-      c.beginPath(); c.moveTo(-1,0); c.quadraticCurveTo(-.45,-.66,.35,-.52);
-      c.quadraticCurveTo(.83,-.40,1.08,-.28); c.quadraticCurveTo(.23,.77,-1,0); c.fill();
-      if(near) {
-        c.strokeStyle=p.rose?'#c98693':'#91704c'; c.lineWidth=.11;
-        c.beginPath(); c.moveTo(-.72,.05); c.quadraticCurveTo(.1,-.03,.82,-.24); c.stroke();
+    const flow=near?1.42:.63, parallax=near?1.14:.23;
+    function drawGroup(particles,split,frames,petal) {
+      for(let i=near?split:0;i<(near?particles.length:split);i++) {
+        const p=particles[i], swing=time*(.72+.35*p.flutter)+p.p;
+        const drift=petal ? time*(5+4*p.z)+sin(swing)*(11+7*p.z) : time*(9+6*p.z)+sin(swing)*8;
+        const fall=petal ? time*(4+2*p.z)+sin(swing*2)*3 : time*(5+4*p.z)+sin(swing*1.35)*5;
+        const x=((p.x+drift*flow-cam*parallax)%700+700)%700-55;
+        const y=(p.y+fall*flow+395)%395-34;
+        if(x< -8 || x>view+8 || y< -8 || y>height+8)continue;
+        c.globalAlpha=visibility*(petal ? smooth((bloom-p.flutter)*5+1) : 1);
+        if(c.globalAlpha>0)paintTumbling(c,frames,x,y,p.p+time*(petal?2.3+p.z:3.2+p.z));
       }
-      c.restore();
     }
+    c.save();c.imageSmoothingEnabled=false;
+    drawGroup(leafParticles,31,near?sprites.nearLeaves:sprites.farLeaves,false);
+    drawGroup(petalParticles,18,near?sprites.nearPetals:sprites.farPetals,true);
+    c.restore();
   }
 
   // Sky particles are anchored to the distant layer, independent of RAF timing.
@@ -554,10 +591,11 @@ const drawFanDance = (() => {
   }
 
   const drops=Array.from({length:148},()=>({x:random()*655,y:random()*384,z:random()}));
+  const petalParticles=Array.from({length:28},driftingParticle);
   function gust(t) {
     return .66+.22*Math.sin(t*1.14)+.12*Math.sin(t*2.9+.8);
   }
-  function squall(c,t,cam,strength,near) {
+  function squall(c,t,cam,strength,near,wetLeaves) {
     if(!strength)return;
     const wind=gust(t);
     c.save();c.scale(c.canvas.width/view,c.canvas.height/height);
@@ -576,9 +614,8 @@ const drawFanDance = (() => {
       for(let i=0;i<14;i++) {
         const d=drops[i], x=((d.x-t*(75+50*d.z)-cam*.8)%640+640)%640-25;
         const y=footing-11-((d.y+17*t)%89)+12*Math.sin(t*2+i);
-        c.globalAlpha=strength*.69;c.fillStyle='#777568';
-        c.save();c.translate(x,y);c.rotate(Math.sin(t*2.3+i)*.75);
-        c.fillRect(-2,-.8,4.2,1.3);c.restore();
+        c.save();c.resetTransform();c.imageSmoothingEnabled=false;c.globalAlpha=strength*.76;
+        paintTumbling(c,wetLeaves,x,y,t*5.2+i);c.restore();
         const age=(t*(1.9+d.z)+d.y)%1;
         const sx=((d.x+60-cam)%640+640)%640-22, sy=footing-11+(i*7%25);
         c.globalAlpha=strength*(1-age)*.55;c.strokeStyle='#cdd1ce';c.lineWidth=.85;
@@ -679,7 +716,7 @@ const drawFanDance = (() => {
       clouds:horizon(8),willow:images.has(8) && sample(images.get(8),0,height*2,tile,height),
       predawn:horizon(9),ravine:horizon(10),garden:horizon(11),reveal,deck:bridgePlate(false),rail:bridgePlate(true),
       shore:sample(landscape,0,0,landscape.width,height),
-      shoreWidth:landscape.width,road:ground,darkRoad:afterDark(ground,.77),roadY:height-road.height,
+      foliage:foliageSprites(),shoreWidth:landscape.width,road:ground,darkRoad:afterDark(ground,.77),roadY:height-road.height,
       props:close,darkProps:close.map((item,i)=>afterDark(item,props[i].kind===3?.37:.69))};
     return scenery;
   }
@@ -707,8 +744,10 @@ const drawFanDance = (() => {
     if(garden && scene.garden) revealGarden(c,scene,gardenX,garden);
     nightSky(c,t,skyX,night*(1-smooth((t-155)/7)),1-foothills);
     runningWater(c,t+after,gardenX,smooth((garden-.72)/.28));
-    c.save(); c.scale(c.canvas.width/view,c.canvas.height/height);
-    leaves(c,t+after,m.camera,false,1-darkness+garden); c.restore();
+    const airborne=1-darkness+garden;
+    // More petals near the lakeside cherry trees, the veranda and the garden.
+    const bloom=.25+.75*Math.max(1-smooth((t-16)/14),phrase(t,98,115,130,146),garden);
+    driftingFoliage(c,scene.foliage,t+after,m.camera,false,airborne,bloom);
     paint(c,scene.shore,-Math.min(m.camera*.8,scene.shoreWidth-view),0);
     windbreak(c,scene.willow,m.camera,t,storm);
     squall(c,t,m.camera,storm,false);
@@ -723,13 +762,12 @@ const drawFanDance = (() => {
     drawHaru(c,t,m,grip);
     if(bridgeVisible) paint(c,scene.rail,bridgeStart-bridgeMargin-m.camera,228);
     foreground(c,scene.props,scene.darkProps,m.camera,night);
-    c.scale(c.canvas.width/view,c.canvas.height/height);
-    leaves(c,t+after,m.camera,true,1-darkness+garden);
+    driftingFoliage(c,scene.foliage,t+after,m.camera,true,airborne,bloom);
     c.restore();
     if(storm) {
       c.save();c.globalAlpha=storm*.12;
       c.fillStyle='#46515a';c.fillRect(0,0,c.canvas.width,c.canvas.height);c.restore();
-      squall(c,t,m.camera,storm,true);
+      squall(c,t,m.camera,storm,true,scene.foliage.wetLeaves);
     }
   };
 })();
